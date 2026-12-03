@@ -14,45 +14,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000');
 
-function dateLabel(value) {
+/*function dateLabel(value) {
   if (!value) return 'Termín zatím není uveden';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
   return new Intl.DateTimeFormat('cs-CZ', { dateStyle: 'medium' }).format(date);
-}
-
-function getStatus(item) {
-  const raw = String(item.status || item.state || '').toLowerCase();
-  if (
-    ['completed', 'done', 'closed', 'finished', 'uzavreno', 'dokončeno', 'dokonceno'].includes(raw)
-  )
-    return 'completed';
-  return 'planned';
-}
-
-function getRepairDate(item) {
-  return (
-    item.scheduledAt ||
-    item.scheduledDate ||
-    item.repairDate ||
-    item.date ||
-    item.appointment?.start ||
-    null
-  );
-}
-
-function getRequester(item) {
-  return (
-    item.requester?.name ||
-    item.customer?.name ||
-    item.owner?.name ||
-    item.requesterName ||
-    item.customerName ||
-    'Zadavatel'
-  );
-}
+}*/
 
 export default function MyRepairsPage() {
   const { session } = useAuth();
@@ -70,11 +39,17 @@ export default function MyRepairsPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_URL}/volunteer/repairs`, {
-        headers: { Authorization: `Bearer ${session.token}` },
+      const response = await fetch(`${API_URL}/repairRequests/getRequests`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.token}`
+        },
+        body: JSON.stringify({typeOfRequests:	"assignedToMe"}),
         signal,
       });
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json();
       if (response.status === 401)
         throw new Error('Přihlášení vypršelo. Přihlaste se prosím znovu.');
       if (response.status === 403)
@@ -82,9 +57,7 @@ export default function MyRepairsPage() {
       if (response.status === 404)
         throw new Error('Přehled vašich oprav nebyl nalezen. Ověřte prosím napojení backendu.');
       if (!response.ok) throw new Error(data.message || 'Opravy se nepodařilo načíst.');
-      const rows = Array.isArray(data) ? data : data.repairs;
-      if (!Array.isArray(rows)) throw new Error('Server vrátil neočekávaný formát přehledu oprav.');
-      setRepairs(rows);
+      setRepairs(data);
     } catch (err) {
       if (err.name !== 'AbortError') setError(err.message || 'Nepodařilo se spojit se serverem.');
     } finally {
@@ -98,9 +71,9 @@ export default function MyRepairsPage() {
     return () => controller.abort();
   }, [session?.token]);
 
-  const planned = useMemo(() => repairs.filter((item) => getStatus(item) === 'planned'), [repairs]);
+  const planned = useMemo(() => repairs.filter((item) => item.requestStatus === 'planned'), [repairs]);
   const completed = useMemo(
-    () => repairs.filter((item) => getStatus(item) === 'completed'),
+    () => repairs.filter((item) => item.requestStatus === 'completed'),
     [repairs],
   );
   const visible = filter === 'planned' ? planned : completed;
@@ -217,15 +190,13 @@ export default function MyRepairsPage() {
         ) : (
           <div className="my-repairs-list">
             {visible.map((item, index) => {
-              const id = item.id || item._id || item.requestId;
-              const title = item.title || item.request?.title || 'Požadavek na opravu';
-              const category =
-                item.category?.name ||
-                item.category ||
-                item.request?.category?.name ||
-                item.request?.category ||
-                'Nezařazeno';
-              const repairDate = getRepairDate(item);
+              const id = item.id;
+              const name = item.name || 'Požadavek na opravu';
+              const category = item.category ||'Nezařazeno';
+              const creationDate = item.creationDate;
+              const closeDate = item.closeDate || 'Termín zatím není uveden';
+              const creator = item.creator.name || 'Zadavatel'
+              const requestStatus = item.requestStatus;
               return (
                 <article className="my-repair-card" key={id || index}>
                   <div className="my-repair-icon">
@@ -240,17 +211,17 @@ export default function MyRepairsPage() {
                         {filter === 'planned' ? 'Naplánováno' : 'Dokončeno'}
                       </span>
                     </div>
-                    <h2>{title}</h2>
+                    <h2>{name}</h2>
                     <div className="my-repair-meta">
                       <span>
-                        <UserRound size={15} /> {getRequester(item)}
+                        <UserRound size={15} /> {creator}
                       </span>
                       <span>
-                        <CalendarDays size={15} /> {dateLabel(repairDate)}
+                        <CalendarDays size={15} /> {creationDate}
                       </span>
                     </div>
                     <div className="my-repair-footer">
-                      <span>{filter === 'planned' ? 'Termín opravy' : 'Datum opravy'}</span>
+                      <span>Termín opravy: {closeDate}</span>
                       {id ? (
                         <Link to={`/requests/${encodeURIComponent(item.requestId || id)}`}>
                           Zobrazit detail <ClipboardList size={16} />

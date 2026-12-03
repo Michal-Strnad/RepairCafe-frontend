@@ -16,7 +16,7 @@ export default function AppHeader() {
     <nav className="mainnav" aria-label="Hlavní navigace">
       <NavLink to="/requests" className={({isActive})=>isActive?'active':''}><Wrench/> Dostupné opravy</NavLink>
       {session && <NavLink to="/requests/new" className={({isActive})=>isActive?'active':''}><ClipboardList/> Vytvořit požadavek</NavLink>}
-      {session && isVolunteer && <NavLink to="/my-repairs" className={({isActive})=>isActive?'active':''}><CalendarDays/> Moje opravy</NavLink>}
+      {session && (isVolunteer || isAdmin) && <NavLink to="/my-repairs" className={({isActive})=>isActive?'active':''}><CalendarDays/> Moje opravy</NavLink>}
       {session && isAdmin && <NavLink to="/admin/users" className={({isActive})=>isActive?'active':''}><Users/> Uživatelé</NavLink>}
     </nav>
     <div className="top-actions">
